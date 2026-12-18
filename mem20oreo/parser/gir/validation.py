@@ -93,6 +93,7 @@ class GraphValidator:
     
     def validate(self) -> ValidationResult:
         """Run all validation passes."""
+        self._validate_edge_endpoints()
         self._validate_structure()
         self._validate_port_connections()
         self._validate_control_flow()
@@ -103,6 +104,24 @@ class GraphValidator:
         self._validate_scopes()
         return self.result
     
+    # --- Edge Endpoint Validation ---
+
+    def _validate_edge_endpoints(self):
+        """Every edge's source and target must resolve to a node in the graph.
+
+        Graph.add_edge refuses dangling edges at insertion, but direct
+        mutation of graph.nodes can still strand an edge; re-check here so
+        validation never reports a clean result for a dangling edge.
+        """
+        for edge in self.graph.edges:
+            for role, node_id in (("source", edge.source), ("target", edge.target)):
+                if node_id not in self.graph.nodes:
+                    self.result.add_error(
+                        f"Edge {role} node {node_id} does not exist in the graph",
+                        edge_id=edge.id,
+                        code="DANGLING_EDGE",
+                    )
+
     # --- Structure Validation ---
     
     def _validate_structure(self):
